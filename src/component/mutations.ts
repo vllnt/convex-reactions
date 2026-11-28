@@ -4,6 +4,39 @@ import { reactResult } from "./validators.js";
 import { adjustCount } from "./tally.js";
 
 /**
+ * Caps on a new edge's refs and kind, in JavaScript string length (UTF-16 code
+ * units): most emoji count as 2.
+ */
+const MAX_REF_LENGTH = 512;
+const MAX_KIND_LENGTH = 128;
+
+/**
+ * Reject an oversized ref or kind before a new edge is stored. Only adding is
+ * capped: an edge stored before the cap existed can still be read and removed.
+ */
+function assertEdgeSize(args: {
+  authorRef: string;
+  resourceRef: string;
+  kind: string;
+}): void {
+  if (
+    args.authorRef.length > MAX_REF_LENGTH ||
+    args.resourceRef.length > MAX_REF_LENGTH
+  ) {
+    throw new ConvexError({
+      code: "INVALID_REF",
+      message: `authorRef and resourceRef must be at most ${String(MAX_REF_LENGTH)} UTF-16 code units`,
+    });
+  }
+  if (args.kind.length > MAX_KIND_LENGTH) {
+    throw new ConvexError({
+      code: "INVALID_KIND",
+      message: `kind must be at most ${String(MAX_KIND_LENGTH)} UTF-16 code units`,
+    });
+  }
+}
+
+/**
  * Reject empty refs and kind. An empty ref or kind is never a valid edge key and
  * would silently create rows no real subject, resource, or kind can address.
  */
@@ -39,8 +72,9 @@ function assertEdgeKey(args: {
  * concern, enforced at the client boundary before this call.
  *
  * @throws `ConvexError({ code: "INVALID_REF" })` when `authorRef` or `resourceRef`
- *   is empty.
- * @throws `ConvexError({ code: "INVALID_KIND" })` when `kind` is empty.
+ *   is empty, or when adding an edge with a ref over 512 UTF-16 code units.
+ * @throws `ConvexError({ code: "INVALID_KIND" })` when `kind` is empty, or when
+ *   adding an edge with a kind over 128 UTF-16 code units.
  */
 export const react = mutation({
   args: {
@@ -67,6 +101,7 @@ export const react = mutation({
       return { reacted: false, action: "removed" as const };
     }
 
+    assertEdgeSize(args);
     await adjustCount(ctx, args.resourceRef, args.kind, 1);
     await ctx.db.insert("reactions", {
       authorRef: args.authorRef,
@@ -83,7 +118,8 @@ export const react = mutation({
  * removing an edge that does not exist is a no-op that returns `false`, so a
  * duplicate or replayed `unreact` is safe. Returns `true` only when an edge was
  * actually deleted. Throws the same `INVALID_REF` / `INVALID_KIND` errors as
- * {@link react} for empty arguments.
+ * {@link react} for empty arguments. Length caps do not apply: removal is never
+ * blocked by size.
  */
 export const unreact = mutation({
   args: {
