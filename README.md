@@ -1,5 +1,7 @@
 # @vllnt/convex-reactions
 
+![Reactions — @vllnt/convex-reactions](https://raw.githubusercontent.com/vllnt/convex-reactions/main/.github/assets/thumbnail.png)
+
 TypeScript Convex component for emoji reactions, up/down votes and likes on any
 resource: toggle a reaction, count per kind, page who reacted.
 
