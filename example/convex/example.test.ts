@@ -229,7 +229,7 @@ describe("reactions — reactors (paginated)", () => {
   });
 
   test.each([0, 1001, 1.5, Number.POSITIVE_INFINITY])(
-    "rejects an invalid bounded page size (%s)",
+    "rejects an invalid bounded page size (%s) with the documented message",
     async (numItems) => {
       const t = setup();
       await expect(
@@ -238,12 +238,18 @@ describe("reactions — reactors (paginated)", () => {
           kind: "up",
           paginationOpts: { cursor: null, numItems },
         }),
-      ).rejects.toMatchObject({ data: { code: "INVALID_PAGE_SIZE" } });
+      ).rejects.toMatchObject({
+        data: {
+          code: "INVALID_PAGE_SIZE",
+          message:
+            "paginationOpts.numItems must be an integer between 1 and 1000",
+        },
+      });
     },
   );
 
   test.each([0, 1.5, Number.POSITIVE_INFINITY])(
-    "rejects an invalid maximumRowsRead (%s)",
+    "rejects an invalid maximumRowsRead (%s) with the documented message",
     async (maximumRowsRead) => {
       const t = setup();
       await expect(
@@ -256,7 +262,13 @@ describe("reactions — reactors (paginated)", () => {
             maximumRowsRead,
           },
         }),
-      ).rejects.toMatchObject({ data: { code: "INVALID_PAGE_SIZE" } });
+      ).rejects.toMatchObject({
+        data: {
+          code: "INVALID_PAGE_SIZE",
+          message:
+            "paginationOpts.maximumRowsRead must be a positive finite integer",
+        },
+      });
     },
   );
 
@@ -312,7 +324,7 @@ describe("reactions — reactors (paginated)", () => {
 });
 
 describe("reactions — myReactions", () => {
-  test("returns every kind a subject placed on a resource", async () => {
+  test("returns every kind a subject placed on a resource, sorted by kind", async () => {
     const t = setup();
     await t.mutation(api.example.react, {
       authorRef: "u1",
@@ -328,7 +340,8 @@ describe("reactions — myReactions", () => {
       authorRef: "u1",
       resourceRef: "post1",
     });
-    expect([...mine].sort()).toEqual(["love", "up"]);
+    // Added "up" first: the result is sorted by kind, not by insertion.
+    expect(mine).toEqual(["love", "up"]);
   });
 
   test("returns empty when the subject has not reacted", async () => {
@@ -361,7 +374,9 @@ describe("reactions — allowlist (strict client)", () => {
         resourceRef: "post1",
         kind: "love",
       }),
-    ).rejects.toThrow(/not in the configured allowlist/);
+    ).rejects.toThrow(
+      'invalid reaction kind "love": not in the configured allowlist',
+    );
     expect(await t.query(api.example.counts, { resourceRef: "post1" })).toEqual(
       [],
     );
@@ -375,7 +390,25 @@ describe("reactions — allowlist (strict client)", () => {
         resourceRef: "post1",
         kind: "love",
       }),
-    ).rejects.toThrow(/not in the configured allowlist/);
+    ).rejects.toThrow(
+      'invalid reaction kind "love": not in the configured allowlist',
+    );
+  });
+
+  test("allowedKinds: [] rejects every write before storage", async () => {
+    const t = setup();
+    await expect(
+      t.mutation(api.example.reactClosed, {
+        authorRef: "u1",
+        resourceRef: "post1",
+        kind: "up",
+      }),
+    ).rejects.toThrow(
+      'invalid reaction kind "up": not in the configured allowlist',
+    );
+    expect(await t.query(api.example.counts, { resourceRef: "post1" })).toEqual(
+      [],
+    );
   });
 });
 
@@ -553,27 +586,55 @@ describe("reactions — counts stay consistent with rows", () => {
 
 describe("reactions — rejects empty refs and kind", () => {
   const valid = { authorRef: "u1", resourceRef: "post1", kind: "like" };
+  const refMessage = "authorRef and resourceRef must be non-empty";
   const invalid = [
-    ["authorRef", "INVALID_REF"],
-    ["resourceRef", "INVALID_REF"],
-    ["kind", "INVALID_KIND"],
+    ["authorRef", "INVALID_REF", refMessage],
+    ["resourceRef", "INVALID_REF", refMessage],
+    ["kind", "INVALID_KIND", "kind must be non-empty"],
   ] as const;
 
-  test.each(invalid)("react rejects an empty %s", async (field, code) => {
-    const t = setup();
-    await expect(
-      t.mutation(api.example.react, { ...valid, [field]: "" }),
-    ).rejects.toMatchObject({ data: { code } });
-    expect(await t.query(api.example.counts, { resourceRef: "post1" })).toEqual(
-      [],
-    );
-    expect(await t.query(api.example.counts, { resourceRef: "" })).toEqual([]);
-  });
+  test.each(invalid)(
+    "react rejects an empty %s",
+    async (field, code, message) => {
+      const t = setup();
+      await expect(
+        t.mutation(api.example.react, { ...valid, [field]: "" }),
+      ).rejects.toMatchObject({ data: { code, message } });
+      expect(
+        await t.query(api.example.counts, { resourceRef: "post1" }),
+      ).toEqual([]);
+      expect(await t.query(api.example.counts, { resourceRef: "" })).toEqual(
+        [],
+      );
+    },
+  );
 
-  test.each(invalid)("unreact rejects an empty %s", async (field, code) => {
+  test.each(invalid)(
+    "unreact rejects an empty %s",
+    async (field, code, message) => {
+      const t = setup();
+      await expect(
+        t.mutation(api.example.unreact, { ...valid, [field]: "" }),
+      ).rejects.toMatchObject({ data: { code, message } });
+    },
+  );
+
+  test("queries accept empty strings and return empty results", async () => {
     const t = setup();
-    await expect(
-      t.mutation(api.example.unreact, { ...valid, [field]: "" }),
-    ).rejects.toMatchObject({ data: { code } });
+    const empty = { authorRef: "", resourceRef: "", kind: "" };
+    expect(await t.query(api.example.counts, { resourceRef: "" })).toEqual([]);
+    expect(await t.query(api.example.hasReacted, empty)).toBe(false);
+    expect(
+      await t.query(api.example.myReactions, {
+        authorRef: "",
+        resourceRef: "",
+      }),
+    ).toEqual([]);
+    const page = await t.query(api.example.reactors, {
+      resourceRef: "",
+      kind: "",
+      paginationOpts: { cursor: null, numItems: 10 },
+    });
+    expect(page).toMatchObject({ page: [], isDone: true });
   });
 });

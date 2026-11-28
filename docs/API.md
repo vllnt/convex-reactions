@@ -105,8 +105,8 @@ toggle state the host renders next to a reaction control.
 
 `myReactions(ctx, authorRef, resourceRef): Promise<string[]>`
 
-Every reaction `kind` a subject placed on one resource. Empty when the subject
-has not reacted to the resource.
+Every reaction `kind` a subject placed on one resource, sorted by `kind`. Empty
+when the subject has not reacted to the resource.
 
 ### `reactors`
 

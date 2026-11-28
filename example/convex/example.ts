@@ -22,6 +22,9 @@ const strict = new Reactions(components.reactions, {
   allowedKinds: ["up", "down"],
 });
 
+/** A client with an empty allowlist — proves `allowedKinds: []` rejects every write. */
+const closed = new Reactions(components.reactions, { allowedKinds: [] });
+
 const reactionView = v.object({
   authorRef: v.string(),
   resourceRef: v.string(),
@@ -115,6 +118,12 @@ export const unreactStrict = mutation({
   args: { authorRef: v.string(), resourceRef: v.string(), kind: v.string() },
   returns: v.boolean(),
   handler: (ctx, a) => strict.unreact(ctx, a.authorRef, a.resourceRef, a.kind),
+});
+
+export const reactClosed = mutation({
+  args: { authorRef: v.string(), resourceRef: v.string(), kind: v.string() },
+  returns: reactResult,
+  handler: (ctx, a) => closed.react(ctx, a.authorRef, a.resourceRef, a.kind),
 });
 
 /**
