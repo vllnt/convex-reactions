@@ -72,8 +72,13 @@ empty `authorRef` or `resourceRef` and `INVALID_KIND` for an empty `kind`.
   supported `convex` (1.45) declares.
 - The seven-day release-age gate moved from the `package.json` `pnpm` field,
   which pnpm 10 ignores, to `pnpm-workspace.yaml`, so installs (including the
-  package test's consumer) now enforce it; Renovate waits seven days too, except
-  for `@vllnt/*`.
+  package test's consumer) now enforce it, except for `@vllnt/*`. Dependency
+  updates are a manual pass under that gate; there is no version-update bot.
+- Internal: CI and publish set up pnpm through Corepack from `packageManager`
+  (no third-party setup action), the package test's temporary consumer uses the
+  same pnpm version, CI cancels only superseded pull-request runs (never a run
+  on `main`), the Privacy Guard actions are pinned to commit SHAs, and every
+  push to `main` publishes a canary.
 
 ### Documentation
 
