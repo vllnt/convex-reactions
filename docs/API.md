@@ -66,7 +66,10 @@ transaction.
 `react` is a toggle, so replaying it reverses the first call. Throws
 `INVALID_REF` for an empty `authorRef` or `resourceRef`, `INVALID_KIND` for an
 empty `kind`, and the client allowlist `Error` for a kind outside
-`allowedKinds`.
+`allowedKinds`. When it would add an edge, it also throws `INVALID_REF` for a
+ref over 512 UTF-16 code units and `INVALID_KIND` for a kind over 128 UTF-16
+code units (JavaScript string length; most emoji count as 2). Removing an
+existing edge is never size-checked.
 
 ### `unreact`
 
@@ -74,7 +77,9 @@ empty `kind`, and the client allowlist `Error` for a kind outside
 
 Remove a subject's `(authorRef, resourceRef, kind)` edge. Returns `true` when an
 edge was deleted, `false` when none existed, so a duplicate or replayed
-`unreact` changes nothing. Throws the same errors as `react`.
+`unreact` changes nothing. Throws `INVALID_REF` and `INVALID_KIND` for empty
+arguments and the client allowlist `Error`, like `react`; it never applies the
+length caps, so an over-limit edge stored before 0.2.0 can always be removed.
 
 ## Queries
 
@@ -189,14 +194,21 @@ open the table in the data view.
 
 Component errors are `ConvexError` values whose `data` is `{ code, message }`.
 
-- `INVALID_REF`: `react` or `unreact` got an empty `authorRef` or `resourceRef`.
-- `INVALID_KIND`: `react` or `unreact` got an empty `kind`.
+- `INVALID_REF`: `react` or `unreact` got an empty `authorRef` or `resourceRef`
+  (message `authorRef and resourceRef must be non-empty`), or `react` would add
+  an edge with a ref over 512 UTF-16 code units (message
+  `authorRef and resourceRef must be at most 512 UTF-16 code units`).
+- `INVALID_KIND`: `react` or `unreact` got an empty `kind` (message
+  `kind must be non-empty`), or `react` would add an edge with a kind over 128
+  UTF-16 code units (message `kind must be at most 128 UTF-16 code units`).
 - `INVALID_PAGE_SIZE`: `reactors` got a `paginationOpts.numItems` outside 1
   through 1000 or not an integer, or a `maximumRowsRead` that is not a positive
   finite integer.
 
-The mutations never reject on state: toggle and idempotent remove are total over
-valid arguments. The `Reactions` client throws a plain
+Lengths are JavaScript string lengths (UTF-16 code units; most emoji count as
+2). The caps apply only when an edge is added, so removing an edge never fails
+on size, and an over-limit edge stored before 0.2.0 stays readable and
+removable. The `Reactions` client throws a plain
 `Error('invalid reaction kind "<kind>": not in the configured allowlist')` when
 `allowedKinds` is set and `kind` is not in it, before the component is called.
 Queries do not validate refs or kinds.

@@ -238,16 +238,18 @@ export const votes = new Reactions(components.votes, {
 ## Errors and fixes
 
 `react` and `unreact` throw a `ConvexError` whose `data` is `{ code, message }`
-for an invalid edge key; `reactors` does the same for invalid pagination
+for an invalid edge key (an empty value, or an over-limit value when adding); `reactors` does the same for invalid pagination
 options. Catch it in the host with `error instanceof ConvexError` and read
 `error.data.code`.
 
-| Error                                                                      | Thrown by                                          | Cause                                                                                                                      | Fix                                                                                   |
-| -------------------------------------------------------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `INVALID_REF`                                                              | `react`, `unreact`                                 | `authorRef` or `resourceRef` is the empty string                                                                           | Pass a non-empty ref (a user id, a row id, a namespaced key)                          |
-| `INVALID_KIND`                                                             | `react`, `unreact`                                 | `kind` is the empty string                                                                                                 | Pass a non-empty kind                                                                 |
-| `INVALID_PAGE_SIZE`                                                        | `reactors`                                         | `paginationOpts.numItems` is not an integer from 1 to 1000, or `maximumRowsRead` is not a positive integer                 | Keep `numItems` in 1..1000; omit `maximumRowsRead` or pass a positive integer         |
-| `Error`: `invalid reaction kind "<kind>": not in the configured allowlist` | `react`, `unreact` on a client with `allowedKinds` | `kind` is not in `allowedKinds`; thrown by the client before the component is called; a plain `Error`, not a `ConvexError` | Pass a listed kind or add it to `allowedKinds`; validate user input in the host first |
+| Error                                                                            | Thrown by                                          | Cause                                                                                                                      | Fix                                                                                   |
+| -------------------------------------------------------------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `INVALID_REF`                                                                    | `react`, `unreact`                                 | `authorRef` or `resourceRef` is the empty string                                                                           | Pass a non-empty ref (a user id, a row id, a namespaced key)                          |
+| `INVALID_REF`: `authorRef and resourceRef must be at most 512 UTF-16 code units` | `react` when adding an edge                        | `authorRef` or `resourceRef` is longer than 512 UTF-16 code units (JavaScript string length; most emoji count as 2)        | Pass a shorter ref, such as a row id or a hash of a long key                          |
+| `INVALID_KIND`                                                                   | `react`, `unreact`                                 | `kind` is the empty string                                                                                                 | Pass a non-empty kind                                                                 |
+| `INVALID_KIND`: `kind must be at most 128 UTF-16 code units`                     | `react` when adding an edge                        | `kind` is longer than 128 UTF-16 code units (JavaScript string length; most emoji count as 2)                              | Pass a shorter kind                                                                   |
+| `INVALID_PAGE_SIZE`                                                              | `reactors`                                         | `paginationOpts.numItems` is not an integer from 1 to 1000, or `maximumRowsRead` is not a positive integer                 | Keep `numItems` in 1..1000; omit `maximumRowsRead` or pass a positive integer         |
+| `Error`: `invalid reaction kind "<kind>": not in the configured allowlist`       | `react`, `unreact` on a client with `allowedKinds` | `kind` is not in `allowedKinds`; thrown by the client before the component is called; a plain `Error`, not a `ConvexError` | Pass a listed kind or add it to `allowedKinds`; validate user input in the host first |
 
 Arguments of the wrong type (for example a number `kind`) are rejected by Convex
 argument validation before the component runs. Queries do not validate refs or
@@ -275,7 +277,7 @@ kinds and do not throw on empty strings.
 - `counts` reads stored tally rows, one per kind. A resource whose reactions
   were written by 0.1.0 (before tallies existed) has no tally rows; `counts`
   counts its edges instead, one read per edge, until all its edges are removed.
-- After 0.1.1 has written tally rows, downgrading to 0.1.0 is not supported:
+- After 0.2.0 has written tally rows, downgrading to 0.1.0 is not supported:
   0.1.0 writes edges without updating tallies, so counts go stale.
 - Edges with an empty `authorRef`, `resourceRef` or `kind` written by 0.1.0
   cannot be removed through the API (`react` and `unreact` now throw). The host
@@ -288,8 +290,11 @@ kinds and do not throw on empty strings.
   resources.
 - Every write on a resource updates its `(resource, kind)` tally row, so many
   concurrent writes on one resource and kind conflict and Convex retries them.
-- Refs and kinds are opaque strings with no length limit in the component;
-  Convex's own value size limits apply.
+- Adding an edge caps `authorRef` and `resourceRef` at 512 and `kind` at 128
+  UTF-16 code units (JavaScript string length; most emoji count as 2). Longer
+  values throw `INVALID_REF` or `INVALID_KIND`. Removal is never size-checked:
+  an over-limit edge stored before 0.2.0 stays readable and can be removed with
+  `react` or `unreact`, but cannot be added again.
 
 ## Compatibility
 

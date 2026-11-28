@@ -4,18 +4,19 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.2.0] - Unreleased
 
-### Changed
-
-- BREAKING: adding an edge rejects refs over 512 characters (`INVALID_REF`) and kinds over 128
-  characters (`INVALID_KIND`). Removing an existing edge is never blocked.
-
-## [0.1.1] - Unreleased
+**Breaking:** `react` and `unreact` now throw `ConvexError` `INVALID_REF` for an
+empty `authorRef` or `resourceRef` and `INVALID_KIND` for an empty `kind`.
+**Breaking:** when `react` adds an edge, it throws `INVALID_REF` for an
+`authorRef` or `resourceRef` over 512 UTF-16 code units and `INVALID_KIND` for a
+`kind` over 128 UTF-16 code units (JavaScript string length; most emoji count as
+2). Removing an edge is never size-checked. See Upgrading for rows stored before
+0.2.0.
 
 ### Upgrading
 
-- Downgrading to 0.1.0 is not supported once 0.1.1 has written `reactionCounts`
+- Downgrading to 0.1.0 is not supported once 0.2.0 has written `reactionCounts`
   tally rows: 0.1.0 writes edges without updating tallies, so upgrading again
   would leave stale counts.
 - Edges with an empty `authorRef`, `resourceRef`, or `kind` stored under 0.1.0
@@ -25,9 +26,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   dashboard's component dropdown, open its `reactions` table in the data view,
   and delete the rows. A resource that holds one keeps counting from edges until
   all its edges are removed.
+- Edges stored before 0.2.0 with a ref over 512 or a kind over 128 UTF-16 code
+  units are kept: `counts`, `hasReacted`, `myReactions`, and `reactors` still
+  return them, and `react` or `unreact` removes them (an `unreact` on an absent
+  over-limit edge returns `false`). Once removed, they cannot be added again
+  (`react` throws `INVALID_REF` or `INVALID_KIND`). No migration runs.
 
 ### Fixed
 
+- `react` now rejects a new edge whose `authorRef` or `resourceRef` is over 512
+  or whose `kind` is over 128 UTF-16 code units, so one write cannot store an
+  unbounded key in the component's indexes.
 - `react` and `unreact` now throw `ConvexError` `INVALID_REF` for an empty
   `authorRef` or `resourceRef` and `INVALID_KIND` for an empty `kind`, instead
   of storing an edge no real subject, resource, or kind can address. Previously
