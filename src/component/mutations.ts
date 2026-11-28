@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { mutation } from "./_generated/server.js";
 import { reactResult } from "./validators.js";
+import { adjustCount } from "./tally.js";
 
 const MAX_REF_LENGTH = 512;
 const MAX_KIND_LENGTH = 128;
@@ -79,11 +80,13 @@ export const react = mutation({
       .unique();
 
     if (existing !== null) {
+      await adjustCount(ctx, args.resourceRef, args.kind, -1);
       await ctx.db.delete("reactions", existing._id);
       return { reacted: false, action: "removed" as const };
     }
 
     assertEdgeSize(args);
+    await adjustCount(ctx, args.resourceRef, args.kind, 1);
     await ctx.db.insert("reactions", {
       authorRef: args.authorRef,
       resourceRef: args.resourceRef,
@@ -122,6 +125,7 @@ export const unreact = mutation({
     if (existing === null) {
       return false;
     }
+    await adjustCount(ctx, args.resourceRef, args.kind, -1);
     await ctx.db.delete("reactions", existing._id);
     return true;
   },
