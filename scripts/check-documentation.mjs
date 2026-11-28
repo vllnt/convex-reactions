@@ -584,7 +584,13 @@ function checkMetadata(metadata, name) {
  */
 function checkIdentity(readme, parts, metadata, name) {
   const title = readme.indexOf("\n");
-  const intro = readme.slice(title, readme.indexOf("\n## ", title)).trim();
+  const intro = readme
+    .slice(title, readme.indexOf("\n## ", title))
+    .replace(
+      /!\[[^\]]*\]\(https:\/\/raw\.githubusercontent\.com\/vllnt\/[^)]+\/\.github\/assets\/thumbnail\.png\)/g,
+      "",
+    )
+    .trim();
   const sentence = intro.replaceAll(/\s*\n\s*/gu, " ");
   assert.equal(
     sentence,
