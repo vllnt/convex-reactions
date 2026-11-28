@@ -8,11 +8,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 **Breaking:** `react` and `unreact` now throw `ConvexError` `INVALID_REF` for an
 empty `authorRef` or `resourceRef` and `INVALID_KIND` for an empty `kind`.
+
 **Breaking:** when `react` adds an edge, it throws `INVALID_REF` for an
 `authorRef` or `resourceRef` over 512 UTF-16 code units and `INVALID_KIND` for a
 `kind` over 128 UTF-16 code units (JavaScript string length; most emoji count as
 2). Removing an edge is never size-checked. See Upgrading for rows stored before
 0.2.0.
+
+**Breaking:** `engines.node` is now `>=20.0.0` (was `>=18`).
 
 ### Upgrading
 
@@ -59,10 +62,11 @@ empty `authorRef` or `resourceRef` and `INVALID_KIND` for an empty `kind`.
   (convex 1.49 and newer need Node.js 22). The `convex` peer range stays
   `^1.45.0`.
 - `counts` reads one `reactionCounts` tally row per kind instead of every edge
-  on the resource: O(kinds) reads instead of O(edges). Tallies cover every
-  resource whose first reaction came after upgrade; a resource with earlier
-  edges keeps the edge scan (no migration, and writes never scan legacy edges).
-  A tally row is deleted when its count reaches zero.
+  on the resource: O(kinds) reads instead of O(edges). A resource starts a tally
+  on its next reaction once it holds no edges (new resources, or older ones
+  after all their edges are removed); until then `counts` scans its edges (no
+  migration, and writes never scan legacy edges). A tally row is deleted when
+  its count reaches zero.
 - `myReactions` uses the `by_author_resource_kind` prefix; the redundant
   `by_author_resource` index is removed (one less index write per
   `react`/`unreact`).
@@ -74,11 +78,10 @@ empty `authorRef` or `resourceRef` and `INVALID_KIND` for an empty `kind`.
   `numItems` 1 to 1000: with an `endCursor`, Convex returns the whole range
   between the cursors and ignores `maximumRowsRead`. The npm `homepage` points
   to <https://oss.vllnt.com/packages/convex-reactions>. Behavior is unchanged.
-
 - Internal (tooling, tests, CI): pnpm 10 through Corepack, newer dev
   dependencies, more `pnpm lint` checks, a packed-tarball test on `convex`
-  1.45.0; CI cancels only superseded pull-request runs, never an in-progress run
-  on `main`.
+  1.45.0; the `CI` workflow cancels only superseded pull-request runs, never an
+  in-progress run on `main`.
 
 ### Fixed
 
