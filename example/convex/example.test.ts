@@ -324,7 +324,7 @@ describe("reactions — reactors (paginated)", () => {
 });
 
 describe("reactions — myReactions", () => {
-  test("returns every kind a subject placed on a resource", async () => {
+  test("returns every kind a subject placed on a resource, sorted by kind", async () => {
     const t = setup();
     await t.mutation(api.example.react, {
       authorRef: "u1",
@@ -340,7 +340,8 @@ describe("reactions — myReactions", () => {
       authorRef: "u1",
       resourceRef: "post1",
     });
-    expect([...mine].sort()).toEqual(["love", "up"]);
+    // Added "up" first: the result is sorted by kind, not by insertion.
+    expect(mine).toEqual(["love", "up"]);
   });
 
   test("returns empty when the subject has not reacted", async () => {

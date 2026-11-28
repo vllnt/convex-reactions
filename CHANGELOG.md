@@ -41,9 +41,6 @@ empty `authorRef` or `resourceRef` and `INVALID_KIND` for an empty `kind`.
   `README.md`, so the docs under `node_modules/@vllnt/convex-reactions/` match
   the installed version. `llms.txt` links shipped files relatively and
   repository-only files by URL.
-- Stable releases are published from a `vX.Y.Z` tag through npm trusted
-  publishing with provenance, and every push to `main` publishes a build under
-  the `canary` dist-tag.
 
 ### Changed
 
@@ -67,9 +64,11 @@ empty `authorRef` or `resourceRef` and `INVALID_KIND` for an empty `kind`.
   after all their edges are removed); until then `counts` scans its edges (no
   migration, and writes never scan legacy edges). A tally row is deleted when
   its count reaches zero.
-- `myReactions` uses the `by_author_resource_kind` prefix; the redundant
+- `myReactions` returns kinds sorted by `kind` instead of in the order they were
+  added: it reads the `by_author_resource_kind` prefix, and the redundant
   `by_author_resource` index is removed (one less index write per
-  `react`/`unreact`).
+  `react`/`unreact`). What to do: sort on the host if you relied on the old
+  order.
 - README rewritten for coding agents (when to use, a complete quick start, an
   API table of every export, common tasks, errors and fixes, limits and gotchas,
   compatibility, a self-contained `register` testing example); `docs/API.md` has
@@ -78,10 +77,9 @@ empty `authorRef` or `resourceRef` and `INVALID_KIND` for an empty `kind`.
   `numItems` 1 to 1000: with an `endCursor`, Convex returns the whole range
   between the cursors and ignores `maximumRowsRead`. The npm `homepage` points
   to <https://oss.vllnt.com/packages/convex-reactions>. Behavior is unchanged.
-- Internal (tooling, tests, CI): pnpm 10 through Corepack, newer dev
-  dependencies, more `pnpm lint` checks, a packed-tarball test on `convex`
-  1.45.0; the `CI` workflow cancels only superseded pull-request runs, never an
-  in-progress run on `main`.
+- Internal: pnpm through Corepack, newer dev dependencies, more lint checks, a
+  packed-tarball test on `convex` 1.45.0, stable releases from a `vX.Y.Z` tag,
+  and a `canary` build on every push to `main`.
 
 ### Fixed
 
