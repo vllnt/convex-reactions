@@ -34,7 +34,7 @@ const CONSUMER_DEPENDENCIES = [
 ];
 
 const root = process.cwd();
-/** @type {{ name: string, version: string }} */
+/** @type {{ name: string, packageManager: string, version: string }} */
 const metadata = JSON.parse(readFileSync("package.json", "utf8"));
 const tarball = `${metadata.name.replace("@", "").replace("/", "-")}-${metadata.version}.tgz`;
 const temporary = mkdtempSync(join(tmpdir(), "reactions-consumer-"));
@@ -68,6 +68,8 @@ try {
   writeFileSync(
     join(temporary, "package.json"),
     JSON.stringify({
+      // The repo's pnpm, so Corepack never fetches a release younger than the gate.
+      packageManager: metadata.packageManager,
       pnpm: { ignoredBuiltDependencies: ["esbuild"] },
       private: true,
       type: "module",
@@ -79,6 +81,14 @@ try {
     join(temporary, "pnpm-workspace.yaml"),
     `${readFileSync(join(root, "pnpm-workspace.yaml"), "utf8")}allowBuilds:\n  esbuild: false\n`,
   );
+  const pnpmVersion = execFileSync("pnpm", ["--version"], {
+    cwd: temporary,
+    encoding: "utf8",
+  }).trim();
+  if (`pnpm@${pnpmVersion}` !== metadata.packageManager)
+    throw new Error(
+      `consumer runs pnpm ${pnpmVersion}, expected ${metadata.packageManager}`,
+    );
   run("pnpm", ["add", join(temporary, tarball), ...CONSUMER_DEPENDENCIES]);
 
   // Agents read the bundled docs from node_modules, so they must ship.

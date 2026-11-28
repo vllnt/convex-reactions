@@ -144,16 +144,16 @@ the host namespaces refs itself, or mounts a second instance
 
 ## Docs sync
 
-| Changed                                                                      | Update in the same commit                                                                                                                                  |
-| ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Public API (react/unreact/counts/hasReacted/myReactions/reactors signatures) | README `## API` table and `## Common tasks`, `docs/API.md` headings, `llms.txt` context                                                                    |
-| Config options / defaults (allowedKinds)                                     | README `## Limits and gotchas`, `docs/API.md` `## Client` section                                                                                          |
-| Schema / table / indexes                                                     | Architecture above, `docs/API.md` `## Tables` (checked by `pnpm check:docs`, see below)                                                                    |
-| Error model                                                                  | README `## Errors and fixes` table, `docs/API.md` `## Error codes`                                                                                         |
-| `peerDependencies.convex` version                                            | `llms.txt` context line (`convex@^X.Y.Z`), `docs/API.md` Compatibility line, README `## Install` and `## Compatibility`                                    |
-| Uniqueness / toggle semantics                                                | `docs/API.md` mutation sections, Key design decisions above                                                                                                |
-| Shipped docs (`package.json` `files`)                                        | `required` list in `scripts/check-package-files.mjs`, `paths` in `.github/workflows/publish.yml`; relative `./` links in `llms.txt` only for shipped files |
-| Any change                                                                   | `pnpm generate:llms` to validate the `llms.txt` index (it generates nothing)                                                                               |
+| Changed                                                                      | Update in the same commit                                                                                               |
+| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Public API (react/unreact/counts/hasReacted/myReactions/reactors signatures) | README `## API` table and `## Common tasks`, `docs/API.md` headings, `llms.txt` context                                 |
+| Config options / defaults (allowedKinds)                                     | README `## Limits and gotchas`, `docs/API.md` `## Client` section                                                       |
+| Schema / table / indexes                                                     | Architecture above, `docs/API.md` `## Tables` (checked by `pnpm check:docs`, see below)                                 |
+| Error model                                                                  | README `## Errors and fixes` table, `docs/API.md` `## Error codes`                                                      |
+| `peerDependencies.convex` version                                            | `llms.txt` context line (`convex@^X.Y.Z`), `docs/API.md` Compatibility line, README `## Install` and `## Compatibility` |
+| Uniqueness / toggle semantics                                                | `docs/API.md` mutation sections, Key design decisions above                                                             |
+| Shipped docs (`package.json` `files`)                                        | `required` list in `scripts/check-package-files.mjs`; relative `./` links in `llms.txt` only for shipped files          |
+| Any change                                                                   | `pnpm generate:llms` to validate the `llms.txt` index (it generates nothing)                                            |
 
 `pnpm check:docs` reads `src/component/schema.ts` and fails when AGENTS.md or
 `docs/API.md` does not mention every table and index name in backticks, or when
