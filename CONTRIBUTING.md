@@ -4,7 +4,11 @@ Thanks for your interest in contributing!
 
 ## Development Setup
 
+Run `corepack enable` once: pnpm comes from the `packageManager` field in
+`package.json` (`pnpm test:package` checks the pnpm version).
+
 ```bash
+corepack enable
 pnpm install
 pnpm build
 pnpm typecheck

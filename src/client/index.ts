@@ -125,7 +125,10 @@ export class Reactions {
    * Toggle a subject's reaction on a resource. Adds the
    * `(authorRef, resourceRef, kind)` edge if absent, removes it if present, in
    * one transaction. Returns whether the edge now exists and which side ran.
-   * Throws if `kind` is outside the configured allowlist.
+   * Throws a plain `Error` if `kind` is outside the configured allowlist, and
+   * the component's `ConvexError` `INVALID_REF` / `INVALID_KIND` for an empty
+   * ref or kind, or, when adding, a ref over 512 or a kind over 128 UTF-16 code
+   * units.
    */
   react(
     ctx: RunMutationCtx,
@@ -143,8 +146,10 @@ export class Reactions {
 
   /**
    * Remove a subject's reaction edge. Idempotent — removing an edge that does
-   * not exist returns `false`; a real removal returns `true`. Throws if `kind`
-   * is outside the configured allowlist.
+   * not exist returns `false`; a real removal returns `true`. Throws a plain
+   * `Error` if `kind` is outside the configured allowlist, and the component's
+   * `ConvexError` `INVALID_REF` / `INVALID_KIND` for an empty ref or kind (no
+   * length cap on removal).
    */
   unreact(
     ctx: RunMutationCtx,
