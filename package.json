@@ -1,6 +1,6 @@
 {
   "name": "@vllnt/convex-reactions",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "TypeScript Convex component for emoji reactions, up/down votes and likes on any resource: toggle a reaction, count per kind, page who reacted.",
   "license": "MIT",
   "type": "module",
