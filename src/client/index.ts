@@ -146,10 +146,10 @@ export class Reactions {
 
   /**
    * Remove a subject's reaction edge. Idempotent — removing an edge that does
-   * not exist returns `false`; a real removal returns `true`. Throws a plain
-   * `Error` if `kind` is outside the configured allowlist (checked first), and
-   * the component's `ConvexError` `INVALID_REF` / `INVALID_KIND` for an empty
-   * ref or kind (no length cap on removal).
+   * not exist returns `false`; a real removal returns `true`. Not checked
+   * against `allowedKinds`, so an edge of a kind the host has since dropped can
+   * still be removed. Throws the component's `ConvexError` `INVALID_REF` /
+   * `INVALID_KIND` for an empty ref or kind (no length cap on removal).
    */
   unreact(
     ctx: RunMutationCtx,
@@ -157,7 +157,6 @@ export class Reactions {
     resourceRef: string,
     kind: string,
   ): Promise<boolean> {
-    this.assertKind(kind);
     return ctx.runMutation(this.component.mutations.unreact, {
       authorRef,
       resourceRef,

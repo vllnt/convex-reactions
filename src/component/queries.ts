@@ -112,8 +112,8 @@ export const hasReacted = query({
 /**
  * Every reaction kind a subject placed on one resource (their own reaction
  * state across kinds), via the `by_author_resource_kind` prefix. Returns the
- * list of `kind` strings sorted by `kind`; empty when the subject has not reacted
- * to the resource.
+ * list of `kind` strings sorted by `kind` with `localeCompare`, the same order as
+ * `counts`; empty when the subject has not reacted to the resource.
  */
 export const myReactions = query({
   args: { authorRef: v.string(), resourceRef: v.string() },
@@ -125,7 +125,7 @@ export const myReactions = query({
         q.eq("authorRef", args.authorRef).eq("resourceRef", args.resourceRef),
       )
       .collect();
-    return rows.map((row) => row.kind);
+    return rows.map((row) => row.kind).sort((a, b) => a.localeCompare(b));
   },
 });
 

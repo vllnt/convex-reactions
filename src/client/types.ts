@@ -32,9 +32,10 @@ export interface ReactResult {
 export interface ReactionsOptions {
   /**
    * Optional allowlist of permitted reaction `kind` values. When set, `react`
-   * and `unreact` throw before calling the component if `kind` is not in the
-   * list — the host pins its reaction vocabulary (e.g. `["up", "down"]` or a
-   * fixed emoji set). Omit to accept any freeform `kind`.
+   * throws before calling the component if `kind` is not in the list — the
+   * host pins its reaction vocabulary (e.g. `["up", "down"]` or a fixed emoji
+   * set). `unreact` is not checked, so edges of a dropped kind stay removable.
+   * Omit to accept any freeform `kind`.
    */
   allowedKinds?: readonly string[];
 }

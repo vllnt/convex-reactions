@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- `myReactions` now returns kinds in the same order as `counts` (sorted with
+  `localeCompare`); it used raw index order, so mixed-case kinds came back in a
+  different order.
+- `unreact` no longer checks `allowedKinds`, so users can remove a reaction
+  whose kind the host has since dropped from the list. `react` still checks it.
+
 ## [0.2.0] - 2026-11-28
 
 **Breaking:** `react` and `unreact` now throw `ConvexError` `INVALID_REF` for an

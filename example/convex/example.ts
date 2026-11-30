@@ -22,7 +22,7 @@ const strict = new Reactions(components.reactions, {
   allowedKinds: ["up", "down"],
 });
 
-/** A client with an empty allowlist — proves `allowedKinds: []` rejects every write. */
+/** A client with an empty allowlist — proves `allowedKinds: []` rejects every react. */
 const closed = new Reactions(components.reactions, { allowedKinds: [] });
 
 const reactionView = v.object({

@@ -344,6 +344,25 @@ describe("reactions — myReactions", () => {
     expect(mine).toEqual(["love", "up"]);
   });
 
+  test("uses the same kind order as counts, also for mixed case", async () => {
+    const t = setup();
+    for (const kind of ["b", "B", "a"]) {
+      await t.mutation(api.example.react, {
+        authorRef: "u1",
+        resourceRef: "post1",
+        kind,
+      });
+    }
+    const mine = await t.query(api.example.myReactions, {
+      authorRef: "u1",
+      resourceRef: "post1",
+    });
+    const counted = await t.query(api.example.counts, {
+      resourceRef: "post1",
+    });
+    expect(mine).toEqual(counted.map((row) => row.kind));
+  });
+
   test("returns empty when the subject has not reacted", async () => {
     const t = setup();
     expect(
@@ -382,20 +401,35 @@ describe("reactions — allowlist (strict client)", () => {
     );
   });
 
-  test("unreact with a kind outside the allowlist is rejected", async () => {
+  test("unreact removes an edge whose kind is no longer in the allowlist", async () => {
     const t = setup();
-    await expect(
-      t.mutation(api.example.unreactStrict, {
+    // "love" was stored before the host dropped it from allowedKinds.
+    await t.mutation(api.example.react, {
+      authorRef: "u1",
+      resourceRef: "post1",
+      kind: "love",
+    });
+    expect(
+      await t.mutation(api.example.unreactStrict, {
         authorRef: "u1",
         resourceRef: "post1",
         kind: "love",
       }),
-    ).rejects.toThrow(
-      'invalid reaction kind "love": not in the configured allowlist',
+    ).toBe(true);
+    expect(await t.query(api.example.counts, { resourceRef: "post1" })).toEqual(
+      [],
     );
+    // With no edge left, removing it again is a no-op, not an error.
+    expect(
+      await t.mutation(api.example.unreactStrict, {
+        authorRef: "u1",
+        resourceRef: "post1",
+        kind: "love",
+      }),
+    ).toBe(false);
   });
 
-  test("allowedKinds: [] rejects every write before storage", async () => {
+  test("allowedKinds: [] rejects every react before storage", async () => {
     const t = setup();
     await expect(
       t.mutation(api.example.reactClosed, {
