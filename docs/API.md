@@ -44,10 +44,12 @@ the component mutation; no method accepts a caller-supplied timestamp.
 
 `{ allowedKinds?: readonly string[] }`, the only constructor option.
 
-When `allowedKinds` is set, `react` and `unreact` throw a plain `Error` before
-calling the component if `kind` is not in the list. Omit it to accept any
-non-empty `kind`. An empty list rejects every write. The allowlist does not
-restrict queries, and direct component calls bypass this client-only check.
+When `allowedKinds` is set, `react` throws a plain `Error` before calling the
+component if `kind` is not in the list. Omit it to accept any non-empty `kind`.
+An empty list rejects every `react`. `unreact` is not checked, so a user can
+still remove a reaction whose kind the host has since dropped from the list. The
+allowlist does not restrict queries, and direct component calls bypass this
+client-only check.
 
 ## Mutations
 
@@ -78,8 +80,9 @@ existing edge is never size-checked.
 Remove a subject's `(authorRef, resourceRef, kind)` edge. Returns `true` when an
 edge was deleted, `false` when none existed, so a duplicate or replayed
 `unreact` changes nothing. Throws `INVALID_REF` and `INVALID_KIND` for empty
-arguments and the client allowlist `Error`, like `react`; it never applies the
-length caps, so an over-limit edge stored before 0.2.0 can always be removed.
+arguments. It never applies the client allowlist or the length caps, so an edge
+of a kind dropped from `allowedKinds`, or an over-limit edge stored before
+0.2.0, can always be removed.
 
 ## Queries
 
@@ -105,8 +108,9 @@ toggle state the host renders next to a reaction control.
 
 `myReactions(ctx, authorRef, resourceRef): Promise<string[]>`
 
-Every reaction `kind` a subject placed on one resource, sorted by `kind`. Empty
-when the subject has not reacted to the resource.
+Every reaction `kind` a subject placed on one resource, sorted by `kind`
+(`localeCompare`), the same order as `counts`. Empty when the subject has not
+reacted to the resource.
 
 ### `reactors`
 
@@ -210,5 +214,5 @@ Lengths are JavaScript string lengths (UTF-16 code units; most emoji count as
 on size, and an over-limit edge stored before 0.2.0 stays readable and
 removable. The `Reactions` client throws a plain
 `Error('invalid reaction kind "<kind>": not in the configured allowlist')` when
-`allowedKinds` is set and `kind` is not in it, before the component is called.
-Queries do not validate refs or kinds.
+`allowedKinds` is set and `kind` is not in it, before the component is called
+(`react` only). Queries do not validate refs or kinds.

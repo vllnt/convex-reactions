@@ -242,14 +242,14 @@ for an invalid edge key (an empty value, or an over-limit value when adding); `r
 options. Catch it in the host with `error instanceof ConvexError` and read
 `error.data.code`.
 
-| Error                                                                            | Thrown by                                          | Cause                                                                                                                      | Fix                                                                                   |
-| -------------------------------------------------------------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `INVALID_REF`                                                                    | `react`, `unreact`                                 | `authorRef` or `resourceRef` is the empty string                                                                           | Pass a non-empty ref (a user id, a row id, a namespaced key)                          |
-| `INVALID_REF`: `authorRef and resourceRef must be at most 512 UTF-16 code units` | `react` when adding an edge                        | `authorRef` or `resourceRef` is longer than 512 UTF-16 code units (JavaScript string length; most emoji count as 2)        | Pass a shorter ref, such as a row id or a hash of a long key                          |
-| `INVALID_KIND`                                                                   | `react`, `unreact`                                 | `kind` is the empty string                                                                                                 | Pass a non-empty kind                                                                 |
-| `INVALID_KIND`: `kind must be at most 128 UTF-16 code units`                     | `react` when adding an edge                        | `kind` is longer than 128 UTF-16 code units (JavaScript string length; most emoji count as 2)                              | Pass a shorter kind                                                                   |
-| `INVALID_PAGE_SIZE`                                                              | `reactors`                                         | `paginationOpts.numItems` is not an integer from 1 to 1000, or `maximumRowsRead` is not a positive integer                 | Keep `numItems` in 1..1000; omit `maximumRowsRead` or pass a positive integer         |
-| `Error`: `invalid reaction kind "<kind>": not in the configured allowlist`       | `react`, `unreact` on a client with `allowedKinds` | `kind` is not in `allowedKinds`; thrown by the client before the component is called; a plain `Error`, not a `ConvexError` | Pass a listed kind or add it to `allowedKinds`; validate user input in the host first |
+| Error                                                                            | Thrown by                               | Cause                                                                                                                      | Fix                                                                                   |
+| -------------------------------------------------------------------------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `INVALID_REF`                                                                    | `react`, `unreact`                      | `authorRef` or `resourceRef` is the empty string                                                                           | Pass a non-empty ref (a user id, a row id, a namespaced key)                          |
+| `INVALID_REF`: `authorRef and resourceRef must be at most 512 UTF-16 code units` | `react` when adding an edge             | `authorRef` or `resourceRef` is longer than 512 UTF-16 code units (JavaScript string length; most emoji count as 2)        | Pass a shorter ref, such as a row id or a hash of a long key                          |
+| `INVALID_KIND`                                                                   | `react`, `unreact`                      | `kind` is the empty string                                                                                                 | Pass a non-empty kind                                                                 |
+| `INVALID_KIND`: `kind must be at most 128 UTF-16 code units`                     | `react` when adding an edge             | `kind` is longer than 128 UTF-16 code units (JavaScript string length; most emoji count as 2)                              | Pass a shorter kind                                                                   |
+| `INVALID_PAGE_SIZE`                                                              | `reactors`                              | `paginationOpts.numItems` is not an integer from 1 to 1000, or `maximumRowsRead` is not a positive integer                 | Keep `numItems` in 1..1000; omit `maximumRowsRead` or pass a positive integer         |
+| `Error`: `invalid reaction kind "<kind>": not in the configured allowlist`       | `react` on a client with `allowedKinds` | `kind` is not in `allowedKinds`; thrown by the client before the component is called; a plain `Error`, not a `ConvexError` | Pass a listed kind or add it to `allowedKinds`; validate user input in the host first |
 
 Arguments of the wrong type (for example a number `kind`) are rejected by Convex
 argument validation before the component runs. Queries do not validate refs or
@@ -272,8 +272,10 @@ kinds and do not throw on empty strings.
   the same arguments removes the edge again. Use `unreact` for "ensure absent",
   and `hasReacted` before `react` for "ensure present".
 - `allowedKinds` is enforced only in the `Reactions` client, and only for
-  `react` and `unreact`. Queries accept any kind, and a direct call to the
-  component's functions skips the check. `allowedKinds: []` rejects every write.
+  `react`. `unreact` and queries accept any kind, so a reaction whose kind was
+  later dropped from the list can still be removed. A direct call to the
+  component's functions skips the check. `allowedKinds: []` rejects every
+  `react`.
 - `counts` reads stored tally rows, one per kind. A resource whose reactions
   were written by 0.1.0 (before tallies existed) has no tally rows; `counts`
   counts its edges instead, one read per edge, until all its edges are removed.
