@@ -1,28 +1,15 @@
-import { ConvexError, v } from "convex/values";
-import { paginationOptsValidator } from "convex/server";
 import type { PaginationOptions } from "convex/server";
+import { paginationOptsValidator } from "convex/server";
+import { ConvexError, v } from "convex/values";
+
+import type { Doc } from "./_generated/dataModel.js";
 import { query } from "./_generated/server.js";
 import { tallyEdges } from "./tally.js";
 import { kindCount, reactionView } from "./validators.js";
-import type { Doc } from "./_generated/dataModel.js";
 
 const MAX_PAGE_SIZE = 1000;
 
-function boundedPaginationOptions(
-  paginationOpts: PaginationOptions,
-): PaginationOptions {
-  const { numItems, maximumRowsRead } = paginationOpts;
-  if (
-    !Number.isFinite(numItems) ||
-    !Number.isInteger(numItems) ||
-    numItems < 1 ||
-    numItems > MAX_PAGE_SIZE
-  ) {
-    throw new ConvexError({
-      code: "INVALID_PAGE_SIZE",
-      message: `paginationOpts.numItems must be an integer between 1 and ${MAX_PAGE_SIZE}`,
-    });
-  }
+function assertMaximumRowsRead(maximumRowsRead: number | undefined): void {
   if (
     maximumRowsRead !== undefined &&
     (!Number.isFinite(maximumRowsRead) ||
@@ -35,6 +22,24 @@ function boundedPaginationOptions(
         "paginationOpts.maximumRowsRead must be a positive finite integer",
     });
   }
+}
+
+function boundedPaginationOptions(
+  paginationOpts: PaginationOptions,
+): PaginationOptions {
+  const { maximumRowsRead, numItems } = paginationOpts;
+  if (
+    !Number.isFinite(numItems) ||
+    !Number.isInteger(numItems) ||
+    numItems < 1 ||
+    numItems > MAX_PAGE_SIZE
+  ) {
+    throw new ConvexError({
+      code: "INVALID_PAGE_SIZE",
+      message: `paginationOpts.numItems must be an integer between 1 and ${MAX_PAGE_SIZE}`,
+    });
+  }
+  assertMaximumRowsRead(maximumRowsRead);
   return {
     ...paginationOpts,
     maximumRowsRead: Math.min(maximumRowsRead ?? MAX_PAGE_SIZE, MAX_PAGE_SIZE),
@@ -45,9 +50,9 @@ function boundedPaginationOptions(
 function view(row: Doc<"reactions">) {
   return {
     authorRef: row.authorRef,
-    resourceRef: row.resourceRef,
-    kind: row.kind,
     createdAt: row.createdAt,
+    kind: row.kind,
+    resourceRef: row.resourceRef,
   };
 }
 
@@ -58,7 +63,6 @@ function view(row: Doc<"reactions">) {
  */
 export const counts = query({
   args: { resourceRef: v.string() },
-  returns: v.array(kindCount),
   handler: async (ctx, args) => {
     const tallies = await ctx.db
       .query("reactionCounts")
@@ -71,16 +75,17 @@ export const counts = query({
         ? tallies
         : [...(await tallyEdges(ctx, args.resourceRef))].map(
             ([kind, count]) => ({
-              kind,
               count,
+              kind,
             }),
           );
     // Sort by kind for a stable, deterministic order. `localeCompare` is a
     // single expression (no comparator branch), so coverage stays exact.
     return rows
-      .map(({ kind, count }) => ({ kind, count }))
+      .map(({ count, kind }) => ({ count, kind }))
       .sort((a, b) => a.kind.localeCompare(b.kind));
   },
+  returns: v.array(kindCount),
 });
 
 /**
@@ -91,10 +96,9 @@ export const counts = query({
 export const hasReacted = query({
   args: {
     authorRef: v.string(),
-    resourceRef: v.string(),
     kind: v.string(),
+    resourceRef: v.string(),
   },
-  returns: v.boolean(),
   handler: async (ctx, args) => {
     const edge = await ctx.db
       .query("reactions")
@@ -107,6 +111,7 @@ export const hasReacted = query({
       .unique();
     return edge !== null;
   },
+  returns: v.boolean(),
 });
 
 /**
@@ -117,7 +122,6 @@ export const hasReacted = query({
  */
 export const myReactions = query({
   args: { authorRef: v.string(), resourceRef: v.string() },
-  returns: v.array(v.string()),
   handler: async (ctx, args) => {
     const rows = await ctx.db
       .query("reactions")
@@ -127,6 +131,7 @@ export const myReactions = query({
       .collect();
     return rows.map((row) => row.kind).sort((a, b) => a.localeCompare(b));
   },
+  returns: v.array(v.string()),
 });
 
 /**
@@ -137,23 +142,10 @@ export const myReactions = query({
  */
 export const reactors = query({
   args: {
-    resourceRef: v.string(),
     kind: v.string(),
     paginationOpts: paginationOptsValidator,
+    resourceRef: v.string(),
   },
-  returns: v.object({
-    page: v.array(reactionView),
-    isDone: v.boolean(),
-    continueCursor: v.string(),
-    splitCursor: v.optional(v.union(v.string(), v.null())),
-    pageStatus: v.optional(
-      v.union(
-        v.literal("SplitRecommended"),
-        v.literal("SplitRequired"),
-        v.null(),
-      ),
-    ),
-  }),
   handler: async (ctx, args) => {
     const paginationOpts = boundedPaginationOptions(args.paginationOpts);
     const result = await ctx.db
@@ -165,4 +157,17 @@ export const reactors = query({
       .paginate(paginationOpts);
     return { ...result, page: result.page.map(view) };
   },
+  returns: v.object({
+    continueCursor: v.string(),
+    isDone: v.boolean(),
+    page: v.array(reactionView),
+    pageStatus: v.optional(
+      v.union(
+        v.literal("SplitRecommended"),
+        v.literal("SplitRequired"),
+        v.null(),
+      ),
+    ),
+    splitCursor: v.optional(v.union(v.string(), v.null())),
+  }),
 });

@@ -7,8 +7,6 @@ import { defineComponent } from "convex/server";
  */
 const component = defineComponent("reactions");
 
-// Nest official child components here, e.g.:
-// import aggregate from "@convex-dev/aggregate/convex.config";
-// component.use(aggregate);
+// Nest official child components here with `component.use(child)`.
 
 export default component;

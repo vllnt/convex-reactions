@@ -1,5 +1,6 @@
 import { convexTest } from "convex-test";
 import { describe, expect, test } from "vitest";
+
 import { api } from "./_generated/api.js";
 import schema from "./schema.js";
 
@@ -25,7 +26,7 @@ const LONG_KIND = {
 };
 
 function edge(authorRef: string, resourceRef: string, kind: string) {
-  return { authorRef, resourceRef, kind, createdAt: 0 };
+  return { authorRef, createdAt: 0, kind, resourceRef };
 }
 
 describe("edge size limits", () => {
@@ -34,31 +35,31 @@ describe("edge size limits", () => {
     await expect(
       t.mutation(api.mutations.react, {
         authorRef: "a".repeat(513),
-        resourceRef: "p",
         kind: "like",
+        resourceRef: "p",
       }),
     ).rejects.toMatchObject(LONG_REF);
     await expect(
       t.mutation(api.mutations.react, {
         authorRef: "a",
+        kind: "like",
         resourceRef: "p".repeat(513),
-        kind: "like",
       }),
     ).rejects.toMatchObject(LONG_REF);
     await expect(
       t.mutation(api.mutations.react, {
         authorRef: "a",
-        resourceRef: "p",
         kind: "k".repeat(129),
+        resourceRef: "p",
       }),
     ).rejects.toMatchObject(LONG_KIND);
     expect(
       await t.mutation(api.mutations.react, {
         authorRef: "a".repeat(512),
-        resourceRef: "p".repeat(512),
         kind: "k".repeat(128),
+        resourceRef: "p".repeat(512),
       }),
-    ).toEqual({ reacted: true, action: "added" });
+    ).toEqual({ action: "added", reacted: true });
     expect(
       await t.run((ctx) => ctx.db.query("reactions").collect()),
     ).toHaveLength(1);
@@ -73,22 +74,22 @@ describe("edge size limits", () => {
     expect(
       await t.mutation(api.mutations.react, {
         authorRef: ref,
-        resourceRef: ref,
         kind,
+        resourceRef: ref,
       }),
-    ).toEqual({ reacted: true, action: "added" });
+    ).toEqual({ action: "added", reacted: true });
     await expect(
       t.mutation(api.mutations.react, {
         authorRef: `${ref}a`,
-        resourceRef: "p",
         kind: "like",
+        resourceRef: "p",
       }),
     ).rejects.toMatchObject(LONG_REF);
     await expect(
       t.mutation(api.mutations.react, {
         authorRef: "a",
-        resourceRef: "p",
         kind: `${kind}a`,
+        resourceRef: "p",
       }),
     ).rejects.toMatchObject(LONG_KIND);
   });
@@ -100,22 +101,22 @@ describe("edge size limits", () => {
       await ctx.db.insert("reactions", edge("u2", BIG_REF, BIG_KIND));
       await ctx.db.insert("reactions", edge("u3", BIG_REF, "like"));
       await ctx.db.insert("reactionCounts", {
-        resourceRef: BIG_REF,
-        kind: BIG_KIND,
         count: 2,
+        kind: BIG_KIND,
+        resourceRef: BIG_REF,
       });
       await ctx.db.insert("reactionCounts", {
-        resourceRef: BIG_REF,
-        kind: "like",
         count: 1,
+        kind: "like",
+        resourceRef: BIG_REF,
       });
     });
-    const key = { authorRef: BIG_AUTHOR, resourceRef: BIG_REF, kind: BIG_KIND };
+    const key = { authorRef: BIG_AUTHOR, kind: BIG_KIND, resourceRef: BIG_REF };
 
     expect(await t.query(api.queries.counts, { resourceRef: BIG_REF })).toEqual(
       [
-        { kind: BIG_KIND, count: 2 },
-        { kind: "like", count: 1 },
+        { count: 2, kind: BIG_KIND },
+        { count: 1, kind: "like" },
       ],
     );
     expect(await t.query(api.queries.hasReacted, key)).toBe(true);
@@ -126,22 +127,22 @@ describe("edge size limits", () => {
       }),
     ).toEqual([BIG_KIND]);
     const page = await t.query(api.queries.reactors, {
-      resourceRef: BIG_REF,
       kind: BIG_KIND,
-      paginationOpts: { numItems: 10, cursor: null },
+      paginationOpts: { cursor: null, numItems: 10 },
+      resourceRef: BIG_REF,
     });
     expect(page.page.map((row) => row.authorRef)).toEqual([BIG_AUTHOR, "u2"]);
 
     expect(await t.mutation(api.mutations.react, key)).toEqual({
-      reacted: false,
       action: "removed",
+      reacted: false,
     });
     expect(
       await t.mutation(api.mutations.unreact, { ...key, authorRef: "u2" }),
     ).toBe(true);
     expect(await t.mutation(api.mutations.unreact, key)).toBe(false);
     expect(await t.query(api.queries.counts, { resourceRef: BIG_REF })).toEqual(
-      [{ kind: "like", count: 1 }],
+      [{ count: 1, kind: "like" }],
     );
 
     await expect(t.mutation(api.mutations.react, key)).rejects.toMatchObject(
@@ -150,13 +151,13 @@ describe("edge size limits", () => {
     await expect(
       t.mutation(api.mutations.react, {
         authorRef: "u4",
-        resourceRef: "post1",
         kind: BIG_KIND,
+        resourceRef: "post1",
       }),
     ).rejects.toMatchObject(LONG_KIND);
     expect(await t.query(api.queries.hasReacted, key)).toBe(false);
     expect(await t.query(api.queries.counts, { resourceRef: BIG_REF })).toEqual(
-      [{ kind: "like", count: 1 }],
+      [{ count: 1, kind: "like" }],
     );
   });
 
@@ -166,13 +167,13 @@ describe("edge size limits", () => {
       await ctx.db.insert("reactions", edge("u1", BIG_REF, BIG_KIND));
     });
     expect(await t.query(api.queries.counts, { resourceRef: BIG_REF })).toEqual(
-      [{ kind: BIG_KIND, count: 1 }],
+      [{ count: 1, kind: BIG_KIND }],
     );
     expect(
       await t.mutation(api.mutations.unreact, {
         authorRef: "u1",
-        resourceRef: BIG_REF,
         kind: BIG_KIND,
+        resourceRef: BIG_REF,
       }),
     ).toBe(true);
     expect(await t.query(api.queries.counts, { resourceRef: BIG_REF })).toEqual(

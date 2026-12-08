@@ -1,8 +1,10 @@
 import { convexTest } from "convex-test";
 import { expect, test } from "vitest";
+
+import { register } from "../../src/test.js";
+
 import { api } from "./_generated/api.js";
 import schema from "./schema.js";
-import { register } from "../../src/test.js";
 
 const modules = import.meta.glob("./**/*.ts");
 
@@ -18,25 +20,25 @@ test("register mounts on a host-schema convexTest under the default and a named 
   register(t, "votes");
 
   await t.run(async (ctx) => {
-    await ctx.db.insert("bookmarks", { resourceRef: "post1", label: "host" });
+    await ctx.db.insert("bookmarks", { label: "host", resourceRef: "post1" });
   });
-  await t.mutation(api.example.react, {
+  await t.mutation(api.mutations.react, {
     authorRef: "u1",
-    resourceRef: "post1",
     kind: "like",
+    resourceRef: "post1",
   });
-  await t.mutation(api.example.voteUp, {
+  await t.mutation(api.mutations.voteUp, {
     authorRef: "u1",
     resourceRef: "post1",
   });
 
-  expect(await t.query(api.example.getBookmark, { resourceRef: "post1" })).toBe(
+  expect(await t.query(api.queries.getBookmark, { resourceRef: "post1" })).toBe(
     "host",
   );
-  expect(await t.query(api.example.counts, { resourceRef: "post1" })).toEqual([
-    { kind: "like", count: 1 },
+  expect(await t.query(api.queries.counts, { resourceRef: "post1" })).toEqual([
+    { count: 1, kind: "like" },
   ]);
   expect(
-    await t.query(api.example.voteCounts, { resourceRef: "post1" }),
-  ).toEqual([{ kind: "up", count: 1 }]);
+    await t.query(api.queries.voteCounts, { resourceRef: "post1" }),
+  ).toEqual([{ count: 1, kind: "up" }]);
 });

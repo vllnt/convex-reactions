@@ -8,9 +8,9 @@ import { v } from "convex/values";
  */
 export const reactionView = v.object({
   authorRef: v.string(),
-  resourceRef: v.string(),
-  kind: v.string(),
   createdAt: v.number(),
+  kind: v.string(),
+  resourceRef: v.string(),
 });
 
 /**
@@ -19,8 +19,8 @@ export const reactionView = v.object({
  * opaque.
  */
 export const kindCount = v.object({
-  kind: v.string(),
   count: v.number(),
+  kind: v.string(),
 });
 
 /**
@@ -28,6 +28,6 @@ export const kindCount = v.object({
  * (`reacted`) after the toggle, and the action that produced that state.
  */
 export const reactResult = v.object({
-  reacted: v.boolean(),
   action: v.union(v.literal("added"), v.literal("removed")),
+  reacted: v.boolean(),
 });

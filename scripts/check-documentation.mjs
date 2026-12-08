@@ -7,6 +7,7 @@
 // here: network failures would fail CI for reasons unrelated to the docs.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import console from "node:console";
 import {
   existsSync,
   mkdirSync,
@@ -86,6 +87,39 @@ const slug = (heading) =>
     .replaceAll(/\s/gu, "-");
 
 /**
+ * Whether a fence-marker match closes the open fence: same character, at least
+ * as long, and no info string.
+ * @param {RegExpExecArray | null} marker @param {string} fence
+ */
+function closesFence(marker, fence) {
+  return (
+    marker !== null &&
+    marker[1]?.[0] === fence[0] &&
+    (marker[1]?.length ?? 0) >= fence.length &&
+    marker[2]?.trim() === ""
+  );
+}
+
+/**
+ * The block a line opens outside a block, if any; fails on a fence indented 4
+ * or more spaces.
+ * @param {RegExpExecArray | null} marker
+ * @param {{ file: string, index: number, line: string }} at
+ */
+function openFence(marker, { file, index, line }) {
+  assert.doesNotMatch(
+    line,
+    /^ {4,}(?:`{3,}|~{3,})/u,
+    `${file}:${String(index + 1)}: indent code fences 3 spaces at most`,
+  );
+  if (!marker) {
+    return;
+  }
+  const [, fence = "", info = ""] = marker;
+  return { fence, lang: info.trim(), line: index + 1, lines: [] };
+}
+
+/**
  * Fenced code blocks with 1-based start lines. A fence closes only on a line
  * of fence characters, so "```js" inside a block does not close it. A fence
  * indented 4 or more spaces outside a block fails: Markdown renders it as an
@@ -100,23 +134,10 @@ function codeBlocks(text, file) {
   text.split("\n").forEach((line, index) => {
     const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/u.exec(line);
     if (open === undefined) {
-      assert.doesNotMatch(
-        line,
-        /^ {4,}(?:`{3,}|~{3,})/u,
-        `${file}:${String(index + 1)}: indent code fences 3 spaces at most`,
-      );
-      if (marker) {
-        const [, fence = "", info = ""] = marker;
-        open = { fence, lang: info.trim(), line: index + 1, lines: [] };
-      }
+      open = openFence(marker, { file, index, line });
       return;
     }
-    const closes =
-      marker !== null &&
-      marker[1]?.[0] === open.fence[0] &&
-      (marker[1]?.length ?? 0) >= open.fence.length &&
-      marker[2]?.trim() === "";
-    if (!closes) {
+    if (!closesFence(marker, open.fence)) {
       open.lines.push(line);
       return;
     }
@@ -273,7 +294,7 @@ const TYPESCRIPT = /^(?:[cm]?ts|tsx|typescript)(?![\w-])/iu;
 
 /**
  * Every block has a language; README and docs TypeScript blocks are tagged
- * exactly `ts` (only those are type-checked), are complete files that start
+ * `ts` and nothing else (only those are type-checked), are complete files that start
  * with a `// <path>.ts` comment and have no `...` gaps.
  * @param {Record<string, string>} texts
  */
@@ -455,13 +476,9 @@ function checkSee(entries, page) {
   assert.ok(linked, `a main-entry export needs TSDoc @see ${page}`);
 }
 
-/**
- * Every thrown error code and plain `Error` message is in the README errors
- * table and in docs/API.md.
- * @param {string} root @param {string} errors @param {string} reference
- */
-function checkErrors(root, errors, reference) {
-  const sources = filesUnder(join(root, "src"))
+/** Published TypeScript sources under `root`/src. @param {string} root */
+function errorSources(root) {
+  return filesUnder(join(root, "src"))
     .filter(
       (file) =>
         file.endsWith(".ts") &&
@@ -469,6 +486,15 @@ function checkErrors(root, errors, reference) {
         !/\.(?:test|spec)\.ts$/u.test(file),
     )
     .map((file) => readFileSync(file, "utf8"));
+}
+
+/**
+ * Every thrown error code and plain `Error` message is in the README errors
+ * table and in docs/API.md.
+ * @param {string} root @param {string} errors @param {string} reference
+ */
+function checkErrors(root, errors, reference) {
+  const sources = errorSources(root);
   const codes = new Set(
     sources.flatMap((text) =>
       [...text.matchAll(/\bcode:\s*"([A-Z][\dA-Z_]+)"/gu)].map((match) =>
@@ -528,7 +554,11 @@ function checkWording(texts, files) {
     });
     if (file !== "CHANGELOG.md") {
       const word = MARKETING.exec(text)?.[0];
-      assert.equal(word, undefined, `${file}: marketing word "${word}"`);
+      assert.equal(
+        word,
+        undefined,
+        `${file}: marketing word "${String(word)}"`,
+      );
     }
   });
   files.forEach((file) => {
@@ -561,7 +591,8 @@ function repositoryUrl({ repository }) {
 
 /** Search and ownership metadata. @param {Metadata} metadata @param {string} name */
 function checkMetadata(metadata, name) {
-  const { description, keywords } = metadata;
+  const { author, bugs, description, funding, homepage, keywords, license } =
+    metadata;
   assert.ok(typeof description === "string", "package.json needs description");
   assert.ok(description.length <= 160, "description: 160 characters at most");
   assert.doesNotMatch(description, /vllnt/iu, "description: not 'for vllnt'");
@@ -570,23 +601,23 @@ function checkMetadata(metadata, name) {
   assert.equal(unique.size, keywords.length, "keywords repeat");
   assert.ok(unique.size >= 8 && unique.size <= 12, "8 to 12 keywords");
   const repository = repositoryUrl(metadata);
-  assert.equal(metadata.homepage, `${OSS}/packages/${name}`, "homepage");
-  assert.equal(metadata.bugs?.url, `${repository}/issues`, "bugs.url");
-  assert.ok(typeof metadata.funding?.url === "string", "funding.url");
-  assert.equal(metadata.author?.url, AUTHOR, "author.url");
-  assert.ok(typeof metadata.license === "string", "license");
+  assert.equal(homepage, `${OSS}/packages/${name}`, "homepage");
+  assert.equal(bugs?.url, `${repository}/issues`, "bugs.url");
+  assert.ok(typeof funding?.url === "string", "funding.url");
+  assert.equal(author?.url, AUTHOR, "author.url");
+  assert.ok(typeof license === "string", "license");
 }
 
 /**
  * The package.json description opens the README; the README Links section and
  * footer match the shared blocks.
- * @param {string} readme @param {Section[]} parts @param {Metadata} metadata @param {string} name
+ * @param {string} readme @param {Section[]} parts @param {{ metadata: Metadata, name: string }} package_
  */
-function checkIdentity(readme, parts, metadata, name) {
+function checkIdentity(readme, parts, { metadata, name }) {
   const title = readme.indexOf("\n");
   const intro = readme
     .slice(title, readme.indexOf("\n## ", title))
-    .replace(
+    .replaceAll(
       /!\[[^\]]*\]\(https:\/\/raw\.githubusercontent\.com\/vllnt\/[^)]+\/\.github\/assets\/thumbnail\.png\)/g,
       "",
     )
@@ -618,25 +649,12 @@ function readTexts(root) {
 }
 
 /**
- * Checks README.md, llms.txt, CHANGELOG.md and docs/ under `root` and returns
- * the README and docs/API.md `ts` examples for the caller to compile.
- * @param {string} root the repository, or the package directory in node_modules
- * @param {string} [consumer] project with the package installed; when set,
- *   exports are read from the installed types instead of `src/`
+ * Every export of every entry is in the README API table and has a docs/API.md
+ * heading; main-entry exports link the package page.
+ * @param {{ consumer: string | undefined, metadata: Metadata, root: string }} source
+ * @param {Section[]} parts @param {string} reference
  */
-export function checkDocumentation(root, consumer) {
-  /** @type {Metadata} */
-  const metadata = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
-  const name = metadata.name.split("/").at(-1) ?? metadata.name;
-  checkMetadata(metadata, name);
-  const texts = readTexts(root);
-  const readme = String(texts["README.md"]);
-  const reference = String(texts["docs/API.md"]);
-  const parts = checkStructure(readme, metadata.name);
-  checkWhenToUse(section(parts, "When to use").body, "README.md");
-  checkIdentity(readme, parts, metadata, name);
-  checkTop(readme, metadata.name);
-  checkLinks(root, texts);
+function checkEntries({ consumer, metadata, root }, parts, reference) {
   const keys = Object.keys(metadata.exports).filter(
     (key) => key !== "./package.json" && !key.endsWith(".js"),
   );
@@ -657,17 +675,44 @@ export function checkDocumentation(root, consumer) {
       checkExport(documented, entry, item);
     });
   });
+  const name = metadata.name.split("/").at(-1) ?? metadata.name;
   checkSee(entries, `${OSS}/packages/${name}`);
+}
+
+/** Tracked files in the repository, or every file of the installed package. @param {string} root @param {string} [consumer] */
+function wordingFiles(root, consumer) {
+  return consumer === undefined
+    ? execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8" })
+        .split("\0")
+        .filter((file) => file !== "" && existsSync(join(root, file)))
+        .map((file) => join(root, file))
+    : filesUnder(root);
+}
+
+/**
+ * Checks README.md, llms.txt, CHANGELOG.md and docs/ under `root` and returns
+ * the README and docs/API.md `ts` examples for the caller to compile.
+ * @param {string} root the repository, or the package directory in node_modules
+ * @param {string} [consumer] project with the package installed; when set,
+ *   exports are read from the installed types instead of `src/`
+ */
+export function checkDocumentation(root, consumer) {
+  /** @type {Metadata} */
+  const metadata = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+  const name = metadata.name.split("/").at(-1) ?? metadata.name;
+  checkMetadata(metadata, name);
+  const texts = readTexts(root);
+  const readme = String(texts["README.md"]);
+  const reference = String(texts["docs/API.md"]);
+  const parts = checkStructure(readme, metadata.name);
+  checkWhenToUse(section(parts, "When to use").body, "README.md");
+  checkIdentity(readme, parts, { metadata, name });
+  checkTop(readme, metadata.name);
+  checkLinks(root, texts);
+  checkEntries({ consumer, metadata, root }, parts, reference);
   checkErrors(root, section(parts, "Errors and fixes").body, reference);
   checkLlms(String(texts["llms.txt"]), name, String(metadata.description));
-  const files =
-    consumer === undefined
-      ? execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8" })
-          .split("\0")
-          .filter((file) => file !== "" && existsSync(join(root, file)))
-          .map((file) => join(root, file))
-      : filesUnder(root);
-  checkWording(texts, files);
+  checkWording(texts, wordingFiles(root, consumer));
   return checkCode(texts);
 }
 
@@ -765,7 +810,7 @@ export function convexHost(installed, examples) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const examples = checkDocumentation(process.cwd());
-  console.log(
+  console.info(
     `Documentation OK (${String(SECTIONS.length)} README sections, ${String(examples.length)} ts examples)`,
   );
 }

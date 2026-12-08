@@ -1,7 +1,8 @@
 import { ConvexError, v } from "convex/values";
+
 import { mutation } from "./_generated/server.js";
-import { reactResult } from "./validators.js";
 import { adjustCount } from "./tally.js";
+import { reactResult } from "./validators.js";
 
 /**
  * Caps on a new edge's refs and kind, in JavaScript string length (UTF-16 code
@@ -16,8 +17,8 @@ const MAX_KIND_LENGTH = 128;
  */
 function assertEdgeSize(args: {
   authorRef: string;
-  resourceRef: string;
   kind: string;
+  resourceRef: string;
 }): void {
   if (
     args.authorRef.length > MAX_REF_LENGTH ||
@@ -38,12 +39,12 @@ function assertEdgeSize(args: {
 
 /**
  * Reject empty refs and kind. An empty ref or kind is never a valid edge key and
- * would silently create rows no real subject, resource, or kind can address.
+ * would create rows no real subject, resource, or kind can address.
  */
 function assertEdgeKey(args: {
   authorRef: string;
-  resourceRef: string;
   kind: string;
+  resourceRef: string;
 }): void {
   if (args.authorRef === "" || args.resourceRef === "") {
     throw new ConvexError({
@@ -61,9 +62,9 @@ function assertEdgeKey(args: {
 
 /**
  * Toggle a reaction edge in one transaction. If the subject has no
- * `(authorRef, resourceRef, kind)` edge it is inserted (`action: "added"`,
- * `reacted: true`); if it already exists the existing edge is deleted
- * (`action: "removed"`, `reacted: false`). The read and the write share the
+ * `(authorRef, resourceRef, kind)` edge, the mutation inserts one
+ * (`action: "added"`, `reacted: true`); if the edge exists, the mutation deletes
+ * it (`action: "removed"`, `reacted: false`). The read and the write share the
  * mutation transaction, so two concurrent toggles cannot both insert — the
  * uniqueness invariant (≤1 edge per subject per kind per resource) holds.
  *
@@ -79,10 +80,9 @@ function assertEdgeKey(args: {
 export const react = mutation({
   args: {
     authorRef: v.string(),
-    resourceRef: v.string(),
     kind: v.string(),
+    resourceRef: v.string(),
   },
-  returns: reactResult,
   handler: async (ctx, args) => {
     assertEdgeKey(args);
     const existing = await ctx.db
@@ -96,21 +96,22 @@ export const react = mutation({
       .unique();
 
     if (existing !== null) {
-      await adjustCount(ctx, args.resourceRef, args.kind, -1);
+      await adjustCount(ctx, args, -1);
       await ctx.db.delete("reactions", existing._id);
-      return { reacted: false, action: "removed" as const };
+      return { action: "removed" as const, reacted: false };
     }
 
     assertEdgeSize(args);
-    await adjustCount(ctx, args.resourceRef, args.kind, 1);
+    await adjustCount(ctx, args, 1);
     await ctx.db.insert("reactions", {
       authorRef: args.authorRef,
-      resourceRef: args.resourceRef,
-      kind: args.kind,
       createdAt: Date.now(),
+      kind: args.kind,
+      resourceRef: args.resourceRef,
     });
-    return { reacted: true, action: "added" as const };
+    return { action: "added" as const, reacted: true };
   },
+  returns: reactResult,
 });
 
 /**
@@ -124,10 +125,9 @@ export const react = mutation({
 export const unreact = mutation({
   args: {
     authorRef: v.string(),
-    resourceRef: v.string(),
     kind: v.string(),
+    resourceRef: v.string(),
   },
-  returns: v.boolean(),
   handler: async (ctx, args) => {
     assertEdgeKey(args);
     const existing = await ctx.db
@@ -142,8 +142,9 @@ export const unreact = mutation({
     if (existing === null) {
       return false;
     }
-    await adjustCount(ctx, args.resourceRef, args.kind, -1);
+    await adjustCount(ctx, args, -1);
     await ctx.db.delete("reactions", existing._id);
     return true;
   },
+  returns: v.boolean(),
 });
