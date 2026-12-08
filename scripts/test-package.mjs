@@ -5,6 +5,7 @@
 // entry point against the built package, and run the README test, which mounts
 // `register(t)` on a host schema with its own table.
 import { execFileSync } from "node:child_process";
+import console from "node:console";
 import {
   existsSync,
   mkdtempSync,
@@ -158,7 +159,7 @@ void client; void other; void shapes;
   typecheck("Bundler", ["vite/client"], ["consumer.ts"]);
   // The shipped test helper is TypeScript source: it must compile for NodeNext too.
   typecheck("NodeNext", [], ["consumer.ts"]);
-  console.log("Package test OK");
+  console.info("Package test OK");
 } finally {
   rmSync(temporary, { force: true, recursive: true });
 }

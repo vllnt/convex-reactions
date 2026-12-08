@@ -5,11 +5,12 @@ import type {
   PaginationOptions,
   PaginationResult,
 } from "convex/server";
+
 import type {
   KindCount,
-  ReactResult,
-  ReactionView,
   ReactionsOptions,
+  ReactionView,
+  ReactResult,
 } from "./types.js";
 
 /**
@@ -17,18 +18,19 @@ import type {
  * `components.reactions`. The opaque host refs (`authorRef`/`resourceRef`) and
  * the `kind` are plain strings here; the host owns their meaning.
  */
+// eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- published interface; a type alias would drop declaration merging for consumers
 export interface ReactionsComponent {
   mutations: {
     react: FunctionReference<
       "mutation",
       "internal",
-      { authorRef: string; resourceRef: string; kind: string },
+      { authorRef: string; kind: string; resourceRef: string },
       ReactResult
     >;
     unreact: FunctionReference<
       "mutation",
       "internal",
-      { authorRef: string; resourceRef: string; kind: string },
+      { authorRef: string; kind: string; resourceRef: string },
       boolean
     >;
   };
@@ -42,7 +44,7 @@ export interface ReactionsComponent {
     hasReacted: FunctionReference<
       "query",
       "internal",
-      { authorRef: string; resourceRef: string; kind: string },
+      { authorRef: string; kind: string; resourceRef: string },
       boolean
     >;
     myReactions: FunctionReference<
@@ -54,25 +56,25 @@ export interface ReactionsComponent {
     reactors: FunctionReference<
       "query",
       "internal",
-      { resourceRef: string; kind: string; paginationOpts: PaginationOptions },
+      { kind: string; paginationOpts: PaginationOptions; resourceRef: string },
       PaginationResult<ReactionView>
     >;
   };
 }
 
-interface RunQueryCtx {
-  runQuery<Q extends FunctionReference<"query", "internal">>(
-    reference: Q,
-    args: FunctionArgs<Q>,
-  ): Promise<FunctionReturnType<Q>>;
-}
+type RunQueryCtx = {
+  runQuery<TQuery extends FunctionReference<"query", "internal">>(
+    reference: TQuery,
+    args: FunctionArgs<TQuery>,
+  ): Promise<FunctionReturnType<TQuery>>;
+};
 
-interface RunMutationCtx {
-  runMutation<M extends FunctionReference<"mutation", "internal">>(
-    reference: M,
-    args: FunctionArgs<M>,
-  ): Promise<FunctionReturnType<M>>;
-}
+type RunMutationCtx = {
+  runMutation<TMutation extends FunctionReference<"mutation", "internal">>(
+    reference: TMutation,
+    args: FunctionArgs<TMutation>,
+  ): Promise<FunctionReturnType<TMutation>>;
+};
 
 /**
  * Consumer-facing client for reactions / votes / likes on any resource. A
@@ -130,6 +132,7 @@ export class Reactions {
    * `INVALID_KIND` for an empty ref or kind, or, when adding, a ref over 512 or
    * a kind over 128 UTF-16 code units.
    */
+  // eslint-disable-next-line max-params -- published positional signature; an options object waits for the next major
   react(
     ctx: RunMutationCtx,
     authorRef: string,
@@ -139,8 +142,8 @@ export class Reactions {
     this.assertKind(kind);
     return ctx.runMutation(this.component.mutations.react, {
       authorRef,
-      resourceRef,
       kind,
+      resourceRef,
     });
   }
 
@@ -151,6 +154,7 @@ export class Reactions {
    * still be removed. Throws the component's `ConvexError` `INVALID_REF` /
    * `INVALID_KIND` for an empty ref or kind (no length cap on removal).
    */
+  // eslint-disable-next-line max-params -- published positional signature; an options object waits for the next major
   unreact(
     ctx: RunMutationCtx,
     authorRef: string,
@@ -159,8 +163,8 @@ export class Reactions {
   ): Promise<boolean> {
     return ctx.runMutation(this.component.mutations.unreact, {
       authorRef,
-      resourceRef,
       kind,
+      resourceRef,
     });
   }
 
@@ -173,6 +177,7 @@ export class Reactions {
   }
 
   /** Whether a subject holds a `(authorRef, resourceRef, kind)` reaction edge. */
+  // eslint-disable-next-line max-params -- published positional signature; an options object waits for the next major
   hasReacted(
     ctx: RunQueryCtx,
     authorRef: string,
@@ -181,8 +186,8 @@ export class Reactions {
   ): Promise<boolean> {
     return ctx.runQuery(this.component.queries.hasReacted, {
       authorRef,
-      resourceRef,
       kind,
+      resourceRef,
     });
   }
 
@@ -202,6 +207,7 @@ export class Reactions {
    * Page the subjects who reacted to a resource with one `kind`, oldest first.
    * Returns the standard Convex pagination envelope.
    */
+  // eslint-disable-next-line max-params -- published positional signature; an options object waits for the next major
   reactors(
     ctx: RunQueryCtx,
     resourceRef: string,
@@ -209,11 +215,16 @@ export class Reactions {
     paginationOpts: PaginationOptions,
   ): Promise<PaginationResult<ReactionView>> {
     return ctx.runQuery(this.component.queries.reactors, {
-      resourceRef,
       kind,
       paginationOpts,
+      resourceRef,
     });
   }
 }
 
-export type { KindCount, ReactResult, ReactionView, ReactionsOptions };
+export {
+  type KindCount,
+  type ReactionsOptions,
+  type ReactionView,
+  type ReactResult,
+} from "./types.js";

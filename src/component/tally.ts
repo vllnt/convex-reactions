@@ -15,12 +15,34 @@ export async function tallyEdges(
   return tally;
 }
 
-export async function adjustCount(
+/**
+ * Whether the resource predates the stored counters: it has no counter row of
+ * any kind but has reaction edges.
+ */
+async function hasUntrackedEdges(
   ctx: MutationCtx,
   resourceRef: string,
-  kind: string,
-  delta: 1 | -1,
+): Promise<boolean> {
+  const tracked = await ctx.db
+    .query("reactionCounts")
+    .withIndex("by_resource_kind", (q) => q.eq("resourceRef", resourceRef))
+    .first();
+  if (tracked !== null) {
+    return false;
+  }
+  const legacyEdge = await ctx.db
+    .query("reactions")
+    .withIndex("by_resource_kind", (q) => q.eq("resourceRef", resourceRef))
+    .first();
+  return legacyEdge !== null;
+}
+
+export async function adjustCount(
+  ctx: MutationCtx,
+  edge: { kind: string; resourceRef: string },
+  delta: -1 | 1,
 ): Promise<void> {
+  const { kind, resourceRef } = edge;
   const counter = await ctx.db
     .query("reactionCounts")
     .withIndex("by_resource_kind", (q) =>
@@ -29,30 +51,15 @@ export async function adjustCount(
     .unique();
   if (counter !== null) {
     const count = counter.count + delta;
-    if (count > 0) {
-      await ctx.db.patch("reactionCounts", counter._id, { count });
-    } else {
-      await ctx.db.delete("reactionCounts", counter._id);
-    }
+    await (count > 0
+      ? ctx.db.patch("reactionCounts", counter._id, { count })
+      : ctx.db.delete("reactionCounts", counter._id));
     return;
   }
   if (delta < 0) {
     return;
   }
-  const tracked = await ctx.db
-    .query("reactionCounts")
-    .withIndex("by_resource_kind", (q) => q.eq("resourceRef", resourceRef))
-    .first();
-  const legacyEdge =
-    tracked === null
-      ? await ctx.db
-          .query("reactions")
-          .withIndex("by_resource_kind", (q) =>
-            q.eq("resourceRef", resourceRef),
-          )
-          .first()
-      : null;
-  if (legacyEdge === null) {
-    await ctx.db.insert("reactionCounts", { resourceRef, kind, count: 1 });
+  if (!(await hasUntrackedEdges(ctx, resourceRef))) {
+    await ctx.db.insert("reactionCounts", { count: 1, kind, resourceRef });
   }
 }

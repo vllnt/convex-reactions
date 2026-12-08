@@ -28,7 +28,7 @@ The docs are bundled in the package at `node_modules/@vllnt/convex-reactions/` a
 
 Repository files, not in the npm package; they follow `main`.
 
-- [Example component wrapper](https://github.com/vllnt/convex-reactions/blob/main/example/convex/example.ts): Host-app wrapper functions
+- [Example component wrapper](https://github.com/vllnt/convex-reactions/blob/main/example/convex/mutations.ts): Host-app wrapper functions
 - [Example tests](https://github.com/vllnt/convex-reactions/blob/main/example/convex/example.test.ts): End-to-end usage coverage with `convex-test`
 
 ## Optional

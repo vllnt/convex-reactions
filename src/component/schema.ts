@@ -16,17 +16,17 @@ import { v } from "convex/values";
  *   reactors oldest-first.
  */
 export default defineSchema({
+  reactionCounts: defineTable({
+    count: v.number(),
+    kind: v.string(),
+    resourceRef: v.string(),
+  }).index("by_resource_kind", ["resourceRef", "kind"]),
   reactions: defineTable({
     authorRef: v.string(),
-    resourceRef: v.string(),
-    kind: v.string(),
     createdAt: v.number(),
+    kind: v.string(),
+    resourceRef: v.string(),
   })
     .index("by_author_resource_kind", ["authorRef", "resourceRef", "kind"])
     .index("by_resource_kind", ["resourceRef", "kind", "createdAt"]),
-  reactionCounts: defineTable({
-    resourceRef: v.string(),
-    kind: v.string(),
-    count: v.number(),
-  }).index("by_resource_kind", ["resourceRef", "kind"]),
 });
